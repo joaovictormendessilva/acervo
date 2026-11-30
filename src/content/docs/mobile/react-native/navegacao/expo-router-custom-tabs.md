@@ -269,6 +269,7 @@ Com `style={{ display: 'none' }}` no `TabList`, a lista só registra as abas. Fo
 
 - **Insets de cima e de baixo**: o `TabList` só aplica os insets laterais. Sem `paddingBottom: insets.bottom`, a barra fica embaixo do indicador de home do iOS. Sem `paddingTop` no `Tabs`, a tela fica sob a status bar.
 - **`TabList` precisa ser filho direto de `Tabs`.** O `TabSlot` pode ficar em outro lugar dentro do `Tabs`, mas não dentro do `TabList`.
+- **Botão com `className` desmontado pelo `TabTrigger`**: com `asChild`, o `TabTrigger` repassa ao filho um `style` próprio (`flexDirection: "row"`, `justifyContent: "space-between"`) e as props dele. Num botão estilizado com `className` (NativeWind) que espalha as props **depois** das classes (`className="..." {...props}`), o que vem nas props sobrescreve: o ícone vai para o lado do texto e o botão perde o `flex-1`. Espalhe as props primeiro e defina o visual por último, descartando o estilo injetado: `{...props} className="..." style={undefined}`.
 - **Esquecer o `asChild`**: o `TabTrigger` renderiza o próprio `Pressable` em volta do seu componente, e o `isFocused` não chega até ele.
 - **`href` relativo**: ele é resolvido a partir de onde o `Tabs` está. A doc recomenda usar só `href` absoluto.
 - **Rota em grupo compartilhado** `(a,b)`: o `href` precisa incluir o grupo para apontar para uma rota só.
@@ -277,6 +278,7 @@ Com `style={{ display: 'none' }}` no `TabList`, a lista só registra as abas. Fo
 
 ## O que mudou entre versões
 
+- **2026-11-26 (revisão)**: entrou a armadilha do `style` que o `TabTrigger` injeta num botão com `className`.
 - **2026-11-26**: a constante de rotas passou de `src/constants/routes.ts` para `src/shared/constants/routes.ts`, para seguir a Estrutura de pastas.
 - **SDK 52 e anteriores (React 18)**: o botão customizado precisava de `forwardRef` para receber o `ref`. A partir do React 19, o `ref` chega como prop comum.
 - **React Native 0.88**: o `View` virou componente de função e o `ref` de `TabTriggerSlotProps` passou a dar erro de tipo com o `Pressable`. Por isso o botão é tipado com `ComponentProps<typeof Pressable>`.

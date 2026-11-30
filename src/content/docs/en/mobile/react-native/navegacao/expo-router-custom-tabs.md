@@ -269,6 +269,7 @@ With `style={{ display: 'none' }}` on `TabList`, the list only registers the tab
 
 - **Top and bottom insets**: `TabList` only applies the side insets. Without `paddingBottom: insets.bottom`, the bar sits under the iOS home indicator. Without `paddingTop` on `Tabs`, the screen sits under the status bar.
 - **`TabList` must be a direct child of `Tabs`.** `TabSlot` can go elsewhere inside `Tabs`, but not inside `TabList`.
+- **A `className` button undone by `TabTrigger`**: with `asChild`, `TabTrigger` passes its own `style` (`flexDirection: "row"`, `justifyContent: "space-between"`) and its props to the child. In a button styled with `className` (NativeWind) that spreads the props **after** the classes (`className="..." {...props}`), whatever comes in the props wins: the icon moves beside the label and the button loses `flex-1`. Spread the props first and set the look last, discarding the injected style: `{...props} className="..." style={undefined}`.
 - **Forgetting `asChild`**: `TabTrigger` renders its own `Pressable` around your component, and `isFocused` never reaches it.
 - **Relative `href`**: it resolves from where `Tabs` is rendered. The docs recommend absolute `href`s only.
 - **Route in a shared group** `(a,b)`: the `href` must include the group so it points to a single route.
@@ -277,6 +278,7 @@ With `style={{ display: 'none' }}` on `TabList`, the list only registers the tab
 
 ## What changed between versions
 
+- **2026-11-26 (revision)**: added the pitfall of the `style` that `TabTrigger` injects into a `className` button.
 - **2026-11-26**: the routes constant moved from `src/constants/routes.ts` to `src/shared/constants/routes.ts`, to follow the Folder structure.
 - **SDK 52 and earlier (React 18)**: the custom button needed `forwardRef` to receive the `ref`. From React 19 on, `ref` arrives as a regular prop.
 - **React Native 0.88**: `View` became a function component, and the `ref` in `TabTriggerSlotProps` started failing type checks against `Pressable`. That's why the button is typed with `ComponentProps<typeof Pressable>`.
