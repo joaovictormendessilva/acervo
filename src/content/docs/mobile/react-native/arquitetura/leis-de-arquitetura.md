@@ -3,7 +3,7 @@ title: Leis de arquitetura
 description: As regras de organização, camadas, tipos, funções e duplicação que todo app React Native segue, com o porquê de cada uma.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-11-26
+atualizado_em: 2026-11-30
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -130,6 +130,8 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
 
   Não é gosto pessoal: o lugar do componente decide.
 
+- **L5.2 Um componente exportado por arquivo.** Um componente privado pode ficar no mesmo arquivo quando só ele usa e ele só monta o visual. Quando o privado tem estado, lê dados ou tem lógica própria, ele vai para um arquivo seu. As constantes e funções auxiliares ficam antes do componente, para o que é usado aparecer antes de quem usa.
+
 ### Lei 6: Duplicação
 
 - **L6.1 O teste é "se um mudar, o outro muda junto?".** Se sim, é a mesma coisa e fica num lugar só. Se não, a semelhança é coincidência e os dois ficam separados (como em L3.6). Vale para tipos, componentes e valores.
@@ -172,6 +174,7 @@ O código de cada arquivo está nas notas de [camadas](/mobile/react-native/rede
 
 ## O que mudou entre versões
 
+- **2026-11-30 (revisão 6)**: entrou um componente exportado por arquivo, com a ordem das constantes e funções auxiliares (L5.2).
 - **2026-11-26 (revisão 5)**: a L3.2 passou a prever a exceção da *module augmentation*, que exige `interface`.
 - **2026-11-22 (revisão 4)**: entrou a saída antecipada dos casos de exceção (L4.6).
 - **2026-11-22 (revisão 3)**: entrou um nome só por conceito no modelo (L3.12), e a L1.5 passou a dizer que rotas centralizadas no shared são infraestrutura de navegação.

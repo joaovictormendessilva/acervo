@@ -3,7 +3,7 @@ title: Architecture laws
 description: The organization, layer, type, function and duplication rules every React Native app follows, with the reason for each one.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-11-26
+atualizado_em: 2026-11-30
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -130,6 +130,8 @@ The flow is `screen → hook → service → api → client`, always in that dir
 
   It's not personal taste: the component's location decides.
 
+- **L5.2 One exported component per file.** A private component can stay in the same file when only that file uses it and it only builds the layout. When the private component has state, reads data or has its own logic, it moves to its own file. Constants and helper functions go before the component, so what is used appears before what uses it.
+
 ### Law 6: Duplication
 
 - **L6.1 The test is "if one changes, does the other change too?".** If so, it's the same thing and lives in one place. If not, the similarity is a coincidence and both stay separate (as in L3.6). It applies to types, components and values.
@@ -172,6 +174,7 @@ The code for each file is in the [layers](/en/mobile/react-native/rede/camadas-d
 
 ## What changed between versions
 
+- **2026-11-30 (revision 6)**: added one exported component per file, with the order of constants and helper functions (L5.2).
 - **2026-11-26 (revision 5)**: L3.2 now expects the *module augmentation* exception, which requires `interface`.
 - **2026-11-22 (revision 4)**: added the early exit for exception cases (L4.6).
 - **2026-11-22 (revision 3)**: added a single name per concept in the model (L3.12), and L1.5 now says routes centralized in shared are navigation infrastructure.
