@@ -2,8 +2,8 @@
 title: API access layers
 description: How to organize HTTP calls into client, api, adapter, service and a React Query hook, from axios to the screen.
 tecnologia: axios · @tanstack/react-query
-versao_testada: Expo SDK 58 · axios 1.21 · @tanstack/react-query 5.107
-atualizado_em: 2026-11-15
+versao_testada: Expo SDK 58 · axios 1.21 · @tanstack/react-query 5.107 · ESLint 9.39
+atualizado_em: 2026-12-06
 fontes:
   - https://axios-http.com/docs/instance
   - https://axios-http.com/docs/req_config
@@ -13,6 +13,7 @@ fontes:
   - https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation
   - https://tanstack.com/query/v5/docs/framework/react/guides/render-optimizations
   - https://tanstack.com/query/v5/docs/framework/react/react-native
+  - https://eslint.org/docs/latest/rules/no-restricted-imports
 sidebar:
   order: 1
 ---
@@ -32,10 +33,12 @@ screen
 | Layer | What it knows | Changes when… | Where it lives |
 | --- | --- | --- | --- |
 | **client** | baseURL, timeout, interceptors | the server changes, auth comes in | `shared/api/` |
-| **api** | endpoint, parameters and raw response shape | the API changes | `features/<subject>/api/` |
-| **adapter** | how to convert the response into the app's model | the API or the model changes | `features/<subject>/` |
-| **service** | what the app asks for ("give me page 2 of products") | the app's rules change | `features/<subject>/` |
-| **hook** | the React Query query (key, pagination) | the screen's behavior changes | `features/<subject>/hooks/` |
+| **api** | endpoint, parameters and raw response shape | the API changes | `features/<feature>/model/<subject>/` |
+| **adapter** | how to convert the response into the app's model | the API or the model changes | `features/<feature>/model/<subject>/` |
+| **service** | what the app asks for ("give me page 2 of products") | the app's rules change | `features/<feature>/model/<subject>/` |
+| **hook** | the React Query query (key, pagination) | the screen's behavior changes | `features/<feature>/model/<subject>/` |
+
+The four layers of a subject live in the same folder, and the file suffix says the layer (`product-api.ts`, `product-adapter.ts`, `product-service.ts`, `use-product-list.ts`). The full layout is in [Folder structure](/en/mobile/react-native/arquitetura/estrutura-de-pastas/).
 
 The flow only goes one way. The screen doesn't know about axios or the API's shape, the api doesn't import the adapter, and `shared/` never imports from `features/`.
 
@@ -75,7 +78,7 @@ It lives in `shared/` because it knows nothing about the app's subject. Every fe
 
 The types in this layer speak **the API's language**: the parameters it accepts and the response it returns, with the original names and types. The response is **faithful to what arrives**, with every field, even the ones the app doesn't use. That way it works as API documentation inside the code.
 
-```ts title="src/features/products/api/product-api-types.ts"
+```ts title="src/features/store/model/products/product-api-types.ts"
 export type GetProductsRequest = {
   page: number;
   per_page: number;
@@ -104,7 +107,7 @@ export type ProductDetailResponse = ProductResponse & {
 
 The list and the detail of an item often return different shapes: the detail brings extra fields, like the description. That's why each response has its own type, and the detail's extends the list's.
 
-```ts title="src/features/products/api/product-api.ts"
+```ts title="src/features/store/model/products/product-api.ts"
 import { apiClient } from "@/shared/api/api-client";
 
 import { GetProductRequest, GetProductsRequest, ProductDetailResponse, ProductResponse } from "./product-api-types";
@@ -144,7 +147,7 @@ export const productApi = {
 
 ### 4. Model and adapter: the app's shape
 
-```ts title="src/features/products/product-types.ts"
+```ts title="src/features/store/model/products/product-types.ts"
 export type ProductCategory = "clothing" | "electronics" | "books";
 
 export type ProductSummary = {
@@ -172,8 +175,8 @@ export type GetProductParams = {
 - **`ProductSummary`** is the summary shown in lists, and **`Product`** is the complete product. The plain name goes to the complete version, because it's the one that represents "the actual product".
 - The **domain params** (`GetProductsParams`) are what the hook and the service receive. They speak the app's language, with no `per_page`.
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductDetailResponse, ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductDetailResponse, ProductResponse } from "./product-api-types";
 import { Product, ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -203,8 +206,8 @@ The adapter is the only place that knows both shapes. If the API renames `price_
 
 ### 5. Service: translates the request and the response
 
-```ts title="src/features/products/product-service.ts"
-import { productApi } from "./api/product-api";
+```ts title="src/features/store/model/products/product-service.ts"
+import { productApi } from "./product-api";
 import { productAdapter } from "./product-adapter";
 import { GetProductParams, GetProductsParams } from "./product-types";
 
@@ -239,7 +242,7 @@ With params as objects, a new parameter changes **the two types and one translat
 
 ### 6. React Query provider
 
-```ts title="src/shared/api/query-client.ts"
+```ts title="src/shared/react-query/query-client.ts"
 import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient();
@@ -249,7 +252,7 @@ export const queryClient = new QueryClient();
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 
-import { queryClient } from "@/shared/api/query-client";
+import { queryClient } from "@/shared/react-query/query-client";
 
 export default function RootLayout() {
   return (
@@ -262,13 +265,15 @@ export default function RootLayout() {
 
 The `queryClient` is created **outside the component**, so there's a single one for the app's whole lifetime. Created inside `RootLayout`, it would be recreated on every render and the cache would be lost.
 
+It lives in `shared/react-query/`, not in `shared/api/`, because it doesn't know where the data comes from. It's the same file in an app that fetches from a server and in an app that reads from a local database.
+
 ### 7. Hooks: return the query as is
 
-```ts title="src/features/products/hooks/use-product-list.ts"
+```ts title="src/features/store/model/products/use-product-list.ts"
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-import { productService } from "../product-service";
-import { GetProductsParams } from "../product-types";
+import { productService } from "./product-service";
+import { GetProductsParams } from "./product-types";
 
 export const useProductList = (params: Omit<GetProductsParams, "page">) =>
   useInfiniteQuery({
@@ -280,11 +285,11 @@ export const useProductList = (params: Omit<GetProductsParams, "page">) =>
   });
 ```
 
-```ts title="src/features/products/hooks/use-product.ts"
+```ts title="src/features/store/model/products/use-product.ts"
 import { useQuery } from "@tanstack/react-query";
 
-import { productService } from "../product-service";
-import { GetProductParams } from "../product-types";
+import { productService } from "./product-service";
+import { GetProductParams } from "./product-types";
 
 export const useProduct = (params: GetProductParams) =>
   useQuery({
@@ -307,7 +312,7 @@ The screen uses the hook and guards `onEndReached`:
 ```tsx title="src/app/products.tsx"
 import { FlatList, Text, View } from "react-native";
 
-import { useProductList } from "@/features/products/hooks/use-product-list";
+import { useProductList } from "@/features/store/model/products/use-product-list";
 
 export default function Products() {
   const { data, isLoading, isRefetching, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useProductList({
@@ -345,7 +350,7 @@ export default function Products() {
 
 Many APIs send pagination in the body instead of a header. Only the api layer changes:
 
-```ts title="src/features/products/api/product-api.ts"
+```ts title="src/features/store/model/products/product-api.ts"
 import { apiClient } from "@/shared/api/api-client";
 
 import { GetProductsRequest, ProductResponse } from "./product-api-types";
@@ -371,6 +376,58 @@ export const productApi = {
 
 The service, the hook and the screen stay the same, which is what the api layer is for.
 
+### Enforce the layers with ESLint
+
+The layers of a subject live in the same folder, so nothing stops a screen from importing the service directly, except a careful review. ESLint's `no-restricted-imports` rule does that review every time:
+
+```js title="eslint.config.js"
+const { defineConfig } = require("eslint/config");
+const expoConfig = require("eslint-config-expo/flat");
+
+const onlyServiceImports = {
+  group: ["**/*-api", "**/*-adapter"],
+  allowTypeImports: true,
+  message: "Only a service calls the api and the adapter. Call the service.",
+};
+
+const onlyHookImports = {
+  group: ["**/*-service"],
+  allowTypeImports: true,
+  message: "A screen or component reads data through a hook.",
+};
+
+module.exports = defineConfig([
+  expoConfig,
+  {
+    files: ["src/**/use-*.ts", "src/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [onlyServiceImports] }],
+    },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [onlyServiceImports, onlyHookImports] }],
+    },
+  },
+]);
+```
+
+| File | Can't import |
+| --- | --- |
+| screen or component (`.tsx`) | `-service`, `-api`, `-adapter` |
+| hook (`use-*.ts`) | `-api`, `-adapter` |
+| service (`-service.ts`) | nothing: it's the one that calls the others |
+
+- **`allowTypeImports: true`** lets `import type` through. The screen can use the `ProductSummary` type, it just can't call the layer.
+- **The `**/*-api` pattern doesn't match `-api-types`**, because the name has to end in `-api`. The API types stay free.
+- **The rule looks at the import path**, so it works with `@/`, `./` and `../`.
+- **An exception is a conscious decision:** `// eslint-disable-next-line no-restricted-imports -- <reason>` on the line, and the reason in the commit. If the same exception shows up again, it's the rule that needs to change.
+
+:::caution
+When two blocks that apply to the same file configure the same rule, the last one **replaces** the earlier one entirely; it doesn't add to it. If the project already uses `no-restricted-imports` for something else (banning a component from a library, for example), keep that restriction in a constant and repeat it in each layer block.
+:::
+
 ## Common pitfalls
 
 - **Converting in the api layer**: the api starts importing the domain, the dependency flips and each function converts in a different place. The api returns the raw shape, and the service converts.
@@ -392,3 +449,5 @@ The service, the hook and the screen stay the same, which is what the api layer 
   - `initialPageParam` is now **required** in `useInfiniteQuery`. Before, `pageParam` started as `undefined`.
   - The `loading` status was renamed to `pending` (`isPending`). `isLoading` now means `isPending && isFetching`: no data yet and fetching, which is exactly the "first load".
   - The `maxPages` option was added, limiting how many pages an infinite query keeps in the cache.
+- **ESLint 9.37**: the base `no-restricted-imports` rule now accepts `allowTypeImports`. `@typescript-eslint/no-restricted-imports`, which existed for that, was deprecated.
+- **2026-12-06**: the layers of a subject now live together in `model/<subject>/`, the `queryClient` moved to `shared/react-query/`, and the "Enforce the layers with ESLint" section was added.

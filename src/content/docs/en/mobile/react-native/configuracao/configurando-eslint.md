@@ -138,12 +138,12 @@ module.exports = defineConfig([
 
 The result looks like this:
 
-```tsx title="src/features/products/components/product-card.tsx"
+```tsx title="src/features/store/components/product-card.tsx"
 import { Text, View } from "react-native";
 
 import { Card } from "@/shared/components/card";
 
-import { ProductSummary } from "../product-types";
+import { ProductSummary } from "../model/products/product-types";
 ```
 
 So you don't have to remember the rule, let VS Code fix it on save. You need the **ESLint** extension (`dbaeumer.vscode-eslint`):

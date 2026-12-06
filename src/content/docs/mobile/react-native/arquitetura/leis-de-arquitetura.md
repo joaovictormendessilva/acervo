@@ -3,7 +3,7 @@ title: Leis de arquitetura
 description: As regras de organização, camadas, tipos, funções e duplicação que todo app React Native segue, com o porquê de cada uma.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-11-30
+atualizado_em: 2026-12-06
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -11,6 +11,7 @@ fontes:
   - https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
   - https://docs.expo.dev/guides/react-compiler/
   - https://www.typescriptlang.org/docs/handbook/declaration-merging.html#module-augmentation
+  - https://eslint.org/docs/latest/rules/no-restricted-imports
 sidebar:
   order: 0
 ---
@@ -48,8 +49,11 @@ As leis não têm exceção automática. Quando uma regra parecer atrapalhar, a 
   - ou o que é comum desce para o `shared`;
   - ou uma delas não é uma feature, e sim parte da outra. Uma entidade que só existe dentro de outra (comentários de um post, itens de um pedido) fica na feature da entidade principal.
 - **L1.5 O teste do shared é "esse código sabe o que é uma entidade do domínio?".** Se sabe, ele é da feature. Um shared **pode** depender da infraestrutura do app (tema, fontes, constantes, client HTTP). Ser shared não exige funcionar em outro app sem levar nada. Rotas centralizadas no shared (um arquivo de constantes e helpers de rota) são infraestrutura de navegação, mesmo quando montam o caminho de uma entidade: o helper conhece a forma da URL, não a entidade. Por isso ele recebe valores simples (`id`, `slug`), nunca o modelo.
-- **L1.6 Subpasta só existe quando agrupa 2 ou mais arquivos.** Uma pasta com um arquivo só cria um nível a mais de navegação.
-- **L1.7 Arquivos em kebab-case, com o prefixo da feature:** `<feature>-types.ts`, `<feature>-adapter.ts`, `<feature>-service.ts`, `api/<feature>-api.ts`, `api/<feature>-api-types.ts`. O prefixo segue a feature mesmo quando a API usa outro vocabulário: o arquivo diz a quem ele pertence, e os tipos dentro dele dizem o que a API fala.
+- **L1.6 Subpasta só existe quando agrupa 2 ou mais arquivos.** Uma pasta com um arquivo só cria um nível a mais de navegação. A exceção é a pasta de assunto dentro de `model/` (L1.8): ela existe desde o primeiro arquivo, para um arquivo nunca mudar de lugar quando o assunto cresce.
+- **L1.7 Arquivos em kebab-case, com o prefixo do assunto e o sufixo da camada:** `model/products/product-types.ts`, `product-api.ts`, `product-api-types.ts`, `product-adapter.ts`, `product-service.ts`, `use-products.ts`. O prefixo diz a quem o arquivo pertence, e o sufixo diz a camada. O prefixo segue o assunto mesmo quando a API usa outro vocabulário: os tipos dentro do arquivo dizem o que a API fala.
+- **L1.8 Uma feature tem só duas pastas: `components/` e `model/<assunto>/`.** `components/` é o que desenha a tela, com uma pasta por tela e os componentes usados por mais de uma tela soltos. `model/` são os dados e as regras, com uma pasta por assunto, mesmo quando a feature tem um assunto só. Não existe `hooks/`, `services/`, `contexts/` nem `utils/` na raiz da feature: esse código vai para o assunto de que ele fala. Pastas por tipo de arquivo misturam assuntos, e quem procura "tudo sobre produtos" precisa abrir várias pastas.
+  - Um hook ou um provider vai para o assunto de que ele fala. Um que só guarda estado de uma tela fica ao lado dos componentes dela.
+  - Um arquivo que junta vários assuntos fica na raiz de `model/`, com o prefixo da feature (`store-api.ts`). Quando uma resposta da API traz vários assuntos, o adapter de cada assunto converte a parte dele.
 
 ### Lei 2: Camadas de dados
 
@@ -68,6 +72,7 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
 - **L2.3 O hook devolve a query sem mexer.** Transformação de dado vai no `select`. Espalhar a query (`{ ...query, items }`) desliga a otimização de renderização do React Query.
 - **L2.4 A `queryKey` é hierárquica: `[feature, tipo, params]`**, com os params inteiros dentro. Tudo da feature começa com o mesmo prefixo, inclusive as entidades filhas (`["products", "list", params]`, `["products", "detail", params]`, `["products", "reviews", params]`), para que `invalidateQueries({ queryKey: ["products"] })` atualize tudo de uma vez.
 - **L2.5 Em app com cache persistido, mudar o formato do modelo exige trocar a versão do cache.** O cache salvo no aparelho guarda o que o `queryFn` devolveu, ou seja, o modelo que sai do adapter. Se o adapter passa a devolver outro formato (campo novo, nome trocado, uma união como na L3.11) e a versão continua a mesma, quem já usava o app recebe o cache antigo, e a tela quebra com dados que o tipo diz que existem. Guarde a versão numa constante (`CACHE_VERSION`), passe como `buster` no `persistOptions` e aumente junto com a mudança no modelo. Mudar só o `select` não exige nova versão, porque ele não altera o que é salvo. Detalhes em [Cache persistido do React Query](/mobile/react-native/rede/react-query-cache-persistido/).
+- **L2.6 Quem importa quem é checado pelo ESLint.** Como as camadas ficam na mesma pasta, separadas só pelo sufixo do arquivo, uma regra de import garante a L2.1: um `.tsx` só chama hooks, e um hook só chama services. Uma revisão de código esquece. A regra, não. A configuração está em [Camadas de acesso à API](/mobile/react-native/rede/camadas-de-acesso-a-api/#garantir-as-camadas-com-eslint).
 
 ### Lei 3: Tipos
 
@@ -115,7 +120,7 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
 - **L4.1 Params sempre num objeto com tipo nomeado.** Um parâmetro novo muda só os tipos, e não a assinatura em todas as camadas.
 - **L4.2 Componentes são declarados com `function` e exportados com nome.** Todo o resto (api, adapter, service, hooks, helpers) usa `const` com arrow function. O `export default` só existe nas rotas, porque o Expo Router exige.
 - **L4.3 As funções de uma camada são agrupadas num objeto exportado no fim do arquivo** (`productApi`, `productAdapter`, `productService`). Quem usa lê `productService.getProducts`, e o nome já diz a camada.
-- **L4.4 Adapter tem uma função `to<Modelo>` por modelo.** O completo reaproveita o resumo com spread, para um campo comum ser mapeado num lugar só. Estruturas aninhadas (respostas com filhos) chamam a própria função de forma recursiva.
+- **L4.4 Adapter tem uma função `to<Modelo>` por modelo.** O completo reaproveita o resumo com spread, para um campo comum ser mapeado num lugar só. Estruturas aninhadas (respostas com filhos) chamam a própria função de forma recursiva. Com banco local, o app também grava, então o adapter converte nos dois sentidos: `to<Modelo>` (linha do banco → modelo, em toda leitura) e `to<Modelo>Row` (modelo → linha, em toda gravação). O nome é o tipo que a função devolve, e o adapter continua sendo o único lugar que conhece os dois formatos.
 - **L4.5 Cada lógica tem o seu lugar:**
   - formatar para exibir (data relativa, moeda) fica na tela ou no componente;
   - um dado derivado do modelo (tempo de leitura, total do pedido) pode ficar inline enquanto tiver um uso só, e vai para o adapter quando aparecer o segundo.
@@ -148,20 +153,24 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
 Uma feature seguindo as leis:
 
 ```
-src/features/products/
-├── api/
-│   ├── product-api.ts          → productApi.getProducts(GetProductsRequest)
-│   └── product-api-types.ts    → GetProductsRequest, ProductRequest, ProductResponse
+src/features/store/
 ├── components/
-│   ├── product-card.tsx        → recebe product: ProductSummary
-│   └── product-list.tsx
-├── hooks/
-│   ├── use-product.ts          → ["products", "detail", params]
-│   └── use-product-list.ts     → ["products", "list", params]
-├── product-adapter.ts          → toProductSummary, toProduct
-├── product-service.ts          → traduz Params em Request
-└── product-types.ts            → Product, ProductSummary, ProductParams, GetProductsParams
+│   ├── product-list/
+│   │   ├── product-list.tsx
+│   │   └── product-filters.tsx
+│   └── product-card.tsx        → recebe product: ProductSummary, usado por mais de uma tela
+└── model/
+    └── products/
+        ├── product-api.ts          → productApi.getProducts(GetProductsRequest)
+        ├── product-api-types.ts    → GetProductsRequest, ProductRequest, ProductResponse
+        ├── product-adapter.ts      → toProductSummary, toProduct
+        ├── product-service.ts      → traduz Params em Request
+        ├── product-types.ts        → Product, ProductSummary, ProductParams, GetProductsParams
+        ├── use-product.ts          → ["products", "detail", params]
+        └── use-product-list.ts     → ["products", "list", params]
 ```
+
+A feature se chama `store`, e o assunto, `products`. Quando a loja ganhar pedidos, entra `model/orders/` ao lado, sem mexer em `products/`.
 
 O código de cada arquivo está nas notas de [camadas](/mobile/react-native/rede/camadas-de-acesso-a-api/) e de [nomes de tipos](/mobile/react-native/arquitetura/convencoes-de-nomes-de-tipos/).
 
@@ -174,6 +183,7 @@ O código de cada arquivo está nas notas de [camadas](/mobile/react-native/rede
 
 ## O que mudou entre versões
 
+- **2026-12-06 (revisão 7)**: a feature passou a ter só `components/` e `model/<assunto>/` (L1.8), a pasta de assunto existe desde o primeiro arquivo (L1.6), o prefixo passou a ser o do assunto, com os arquivos `-api` soltos dentro dele (L1.7), as camadas passaram a ser checadas pelo ESLint (L2.6), e o adapter de banco local ganhou o `to<Modelo>Row` (L4.4).
 - **2026-11-30 (revisão 6)**: entrou um componente exportado por arquivo, com a ordem das constantes e funções auxiliares (L5.2).
 - **2026-11-26 (revisão 5)**: a L3.2 passou a prever a exceção da *module augmentation*, que exige `interface`.
 - **2026-11-22 (revisão 4)**: entrou a saída antecipada dos casos de exceção (L4.6).

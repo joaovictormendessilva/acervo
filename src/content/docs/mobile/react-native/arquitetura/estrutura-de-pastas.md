@@ -3,7 +3,7 @@ title: Estrutura de pastas
 description: Padrão de organização de pastas para apps Expo com Expo Router.
 tecnologia: expo-router
 versao_testada: Expo SDK 58 · expo-router 58
-atualizado_em: 2026-11-22
+atualizado_em: 2026-12-06
 fontes:
   - https://docs.expo.dev/router/basics/core-concepts/
 sidebar:
@@ -52,37 +52,65 @@ src/
 
 ## `shared/` ou `features/`?
 
-As duas pastas existem juntas, e uma não substitui a outra. Quando o app começa a ter código sobre o assunto dele (produtos numa loja, posts num leitor de notícias), esse código vai para `src/features/<assunto>/`, por exemplo `features/products/` com componentes, hooks, services e tipos.
+As duas pastas existem juntas, e uma não substitui a outra. Quando o app começa a ter código sobre o assunto dele (produtos numa loja, posts num leitor de notícias), esse código vai para `src/features/<feature>/`, por exemplo `features/store/`, com as telas em `components/` e os dados e regras em `model/`.
 
 Para decidir, pergunte: **"Esse arquivo sabe o que é uma entidade do domínio?"**
 
 - **Não** → `shared/`. Ex.: `Header`, `Button`, tema, uma função que formata datas.
-- **Sim, porque fala do assunto do app** → `features/<assunto>/`. Ex.: `ProductCard`, a busca de produtos na API, o tipo `Product`.
+- **Sim, porque fala do assunto do app** → `features/<feature>/`. Ex.: `ProductCard`, a busca de produtos na API, o tipo `Product`.
 
 Um arquivo do `shared/` **pode** depender da infraestrutura do app: um `Header` que usa as cores do tema continua sendo shared. O que ele não pode é saber o que é um produto.
 
 As dependências só descem: `app → features → shared`. O `shared/` nunca importa nada de `features/`, e uma feature não importa de outra. As regras completas estão em [Leis de arquitetura](/mobile/react-native/arquitetura/leis-de-arquitetura/).
 
+## Dentro de uma feature
+
+Uma feature tem só duas pastas:
+
+```
+src/features/store/
+├── components/                  → o que desenha a tela
+│   ├── product-list/
+│   │   ├── product-list.tsx
+│   │   └── product-filters.tsx
+│   └── product-card.tsx
+└── model/                       → os dados e as regras
+    ├── products/
+    │   ├── product-types.ts
+    │   ├── product-api.ts
+    │   ├── product-api-types.ts
+    │   ├── product-adapter.ts
+    │   ├── product-service.ts
+    │   └── use-product-list.ts
+    └── orders/
+        └── order-types.ts
+```
+
+- **`components/`** tem uma pasta por tela. Um componente usado por mais de uma tela fica solto (`product-card.tsx`).
+- **`model/`** tem uma pasta por assunto. Tudo sobre produtos fica em `products/`: tipos, chamada à API, conversão, service e hooks. Quem procura "tudo sobre produtos" abre uma pasta só.
+- **A camada está no sufixo do arquivo**, e não numa pasta: `-api`, `-adapter`, `-service`, `use-`. Pastas como `hooks/` e `services/` na raiz da feature misturariam os assuntos de novo.
+- **A pasta do assunto existe desde o primeiro arquivo**, como `orders/` acima. Assim, nenhum arquivo muda de lugar quando o assunto cresce.
+
 ## Quando criar uma subpasta
 
-Crie uma subpasta **só quando ela vai agrupar mais de um arquivo**. Um arquivo sozinho fica solto, e o nome dele já diz o que ele é:
+Fora de `model/`, crie uma subpasta **só quando ela vai agrupar mais de um arquivo**. Um arquivo sozinho fica solto, e o nome dele já diz o que ele é:
+
+- `product-list/` é uma pasta porque a tela tem dois arquivos.
+- `product-card.tsx` fica solto porque é um arquivo só. Uma pasta com um arquivo cria um nível a mais de navegação, sem ganho nenhum.
+- Quando a tela de um arquivo ganhar o segundo, aí vale criar a pasta e mover os dois para dentro.
+
+## Pastas de dados no `shared/`
+
+O que busca e guarda dados sem saber do domínio também fica no `shared/`, cada coisa na sua pasta:
 
 ```
-src/features/products/
-├── api/
-│   ├── product-api.ts
-│   └── product-api-types.ts
-├── components/
-│   ├── product-card.tsx
-│   └── product-list.tsx
-├── product-adapter.ts
-├── product-service.ts
-└── product-types.ts
+src/shared/
+├── api/              → api-client.ts: o client HTTP (só em app com servidor)
+├── db/               → o client do banco local e as migrations (só em app com banco)
+└── react-query/      → query-client.ts: o cache das queries (todo app)
 ```
 
-- `api/` e `components/` são pastas porque cada uma tem mais de um arquivo.
-- `product-service.ts` fica solto porque é o único service. Uma pasta `services/` com um arquivo só cria um nível a mais de navegação, sem ganho nenhum: o prefixo `product-` e o sufixo `-service` já dizem o que o arquivo é.
-- Quando aparecer o segundo arquivo do mesmo tipo (dois services, vários hooks), aí vale criar a pasta e mover os dois para dentro.
+`api/` e `db/` são formas de buscar o dado, e cada app tem a que precisa. `react-query/` existe nos dois casos, porque o `QueryClient` não sabe de onde o dado vem.
 
 ## Passo a passo
 
@@ -136,8 +164,8 @@ export default function RootLayout() {
 - **Componentes com export nomeado**: `export function TabButton()`. O `export default` fica só para as telas em `src/app/`, porque o Expo Router exige.
 - **`function` para componentes, `const` para o resto**: componentes e telas são declarados com `function`, e todo o resto (hooks, services, adapters, helpers e handlers dentro dos componentes) usa `const` com arrow function. Assim, só de bater o olho você sabe se aquilo renderiza algo. Como `const` não é içada (*hoisting*), ela precisa estar declarada antes do código que a usa quando o arquivo carrega. Por isso o objeto que agrupa as funções fica no fim do arquivo.
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductResponse } from "./product-api-types";
 import { ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -163,3 +191,4 @@ export const productAdapter = {
 ## O que mudou entre versões
 
 - **Expo Router com `src/`**: o diretório de rotas pode ser `app/` na raiz ou `src/app/`. Os templates recentes já usam `src/app/`.
+- **2026-12-06**: a feature passou a ter só `components/` e `model/<assunto>/`, com a camada no sufixo do arquivo. Entraram as pastas de dados do `shared/` (`api/`, `db/`, `react-query/`).

@@ -3,7 +3,7 @@ title: Architecture laws
 description: The organization, layer, type, function and duplication rules every React Native app follows, with the reason for each one.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-11-30
+atualizado_em: 2026-12-06
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -11,6 +11,7 @@ fontes:
   - https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
   - https://docs.expo.dev/guides/react-compiler/
   - https://www.typescriptlang.org/docs/handbook/declaration-merging.html#module-augmentation
+  - https://eslint.org/docs/latest/rules/no-restricted-imports
 sidebar:
   order: 0
 ---
@@ -48,8 +49,11 @@ The laws have no automatic exceptions. When a rule seems to get in the way, the 
   - or what they share moves down to `shared`;
   - or one of them isn't a feature, but part of the other. An entity that only exists inside another (a post's comments, an order's items) stays in the main entity's feature.
 - **L1.5 The shared test is "does this code know what a domain entity is?".** If it does, it belongs to the feature. Shared code **may** depend on app infrastructure (theme, fonts, constants, HTTP client). Being shared doesn't mean it has to work in another app without taking anything along. Routes centralized in shared (a file of route constants and helpers) are navigation infrastructure, even when they build the path to an entity: the helper knows the shape of the URL, not the entity. That's why it takes simple values (`id`, `slug`), never the model.
-- **L1.6 A subfolder only exists when it groups 2 or more files.** A folder with a single file only adds a navigation level.
-- **L1.7 Files in kebab-case, prefixed with the feature:** `<feature>-types.ts`, `<feature>-adapter.ts`, `<feature>-service.ts`, `api/<feature>-api.ts`, `api/<feature>-api-types.ts`. The prefix follows the feature even when the API uses another vocabulary: the file says who it belongs to, and the types inside it say what the API speaks.
+- **L1.6 A subfolder only exists when it groups 2 or more files.** A folder with a single file only adds a navigation level. The exception is the subject folder inside `model/` (L1.8): it exists from the first file, so a file never moves when its subject grows.
+- **L1.7 Files in kebab-case, with the subject prefix and the layer suffix:** `model/products/product-types.ts`, `product-api.ts`, `product-api-types.ts`, `product-adapter.ts`, `product-service.ts`, `use-products.ts`. The prefix says who the file belongs to, and the suffix says the layer. The prefix follows the subject even when the API uses another vocabulary: the types inside the file say what the API speaks.
+- **L1.8 A feature has only two folders: `components/` and `model/<subject>/`.** `components/` is what draws the screen, with one folder per screen and the components used by more than one screen loose. `model/` is the data and the rules, with one folder per subject, even when the feature has a single subject. There is no `hooks/`, `services/`, `contexts/` or `utils/` at the feature root: that code goes to the subject it talks about. Folders by file type mix subjects, and whoever looks for "everything about products" has to open several folders.
+  - A hook or a provider goes to the subject it talks about. One that only keeps the state of a screen sits next to that screen's components.
+  - A file that joins several subjects sits at the root of `model/`, with the feature prefix (`store-api.ts`). When an API response brings several subjects, the adapter of each subject converts its own part.
 
 ### Law 2: Data layers
 
@@ -68,6 +72,7 @@ The flow is `screen → hook → service → api → client`, always in that dir
 - **L2.3 The hook returns the query untouched.** Data transformation goes in `select`. Spreading the query (`{ ...query, items }`) turns off React Query's render optimization.
 - **L2.4 The `queryKey` is hierarchical: `[feature, kind, params]`**, with the whole params object inside. Everything in the feature starts with the same prefix, child entities included (`["products", "list", params]`, `["products", "detail", params]`, `["products", "reviews", params]`), so `invalidateQueries({ queryKey: ["products"] })` refreshes all of it at once.
 - **L2.5 In an app with a persisted cache, changing the model shape requires bumping the cache version.** The cache saved on the device holds what the `queryFn` returned, that is, the model coming out of the adapter. If the adapter starts returning another shape (a new field, a renamed one, a union like in L3.11) and the version stays the same, anyone already using the app gets the old cache, and the screen breaks on data the type says exists. Keep the version in a constant (`CACHE_VERSION`), pass it as `buster` in `persistOptions` and bump it together with the model change. Changing only `select` doesn’t need a new version, since it doesn’t change what is saved. Details in [React Query persisted cache](/en/mobile/react-native/rede/react-query-cache-persistido/).
+- **L2.6 Who imports whom is checked by ESLint.** Since the layers live in the same folder, told apart only by the file suffix, an import rule enforces L2.1: a `.tsx` only calls hooks, and a hook only calls services. A code review forgets. The rule does not. The setup is in [API access layers](/en/mobile/react-native/rede/camadas-de-acesso-a-api/#enforce-the-layers-with-eslint).
 
 ### Law 3: Types
 
@@ -115,7 +120,7 @@ The flow is `screen → hook → service → api → client`, always in that dir
 - **L4.1 Params always in an object with a named type.** A new parameter only changes the types, not the signature in every layer.
 - **L4.2 Components are declared with `function` and exported by name.** Everything else (api, adapter, service, hooks, helpers) uses `const` with an arrow function. `export default` only exists in routes, because Expo Router requires it.
 - **L4.3 A layer's functions are grouped in an object exported at the end of the file** (`productApi`, `productAdapter`, `productService`). Callers read `productService.getProducts`, and the name already tells the layer.
-- **L4.4 The adapter has one `to<Model>` function per model.** The complete one reuses the summary with spread, so a shared field is mapped in one place. Nested structures (responses with children) call the function itself recursively.
+- **L4.4 The adapter has one `to<Model>` function per model.** The complete one reuses the summary with spread, so a shared field is mapped in one place. Nested structures (responses with children) call the function itself recursively. With a local database, the app also writes, so the adapter converts both ways: `to<Model>` (database row → model, on every read) and `to<Model>Row` (model → row, on every write). The name is the type the function returns, and the adapter is still the only place that knows both shapes.
 - **L4.5 Each piece of logic has its place:**
   - formatting for display (relative date, currency) stays in the screen or component;
   - a value derived from the model (reading time, order total) may stay inline while it has a single use, and moves to the adapter when a second one shows up.
@@ -148,20 +153,24 @@ The flow is `screen → hook → service → api → client`, always in that dir
 A feature following the laws:
 
 ```
-src/features/products/
-├── api/
-│   ├── product-api.ts          → productApi.getProducts(GetProductsRequest)
-│   └── product-api-types.ts    → GetProductsRequest, ProductRequest, ProductResponse
+src/features/store/
 ├── components/
-│   ├── product-card.tsx        → receives product: ProductSummary
-│   └── product-list.tsx
-├── hooks/
-│   ├── use-product.ts          → ["products", "detail", params]
-│   └── use-product-list.ts     → ["products", "list", params]
-├── product-adapter.ts          → toProductSummary, toProduct
-├── product-service.ts          → translates Params into Request
-└── product-types.ts            → Product, ProductSummary, ProductParams, GetProductsParams
+│   ├── product-list/
+│   │   ├── product-list.tsx
+│   │   └── product-filters.tsx
+│   └── product-card.tsx        → receives product: ProductSummary, used by more than one screen
+└── model/
+    └── products/
+        ├── product-api.ts          → productApi.getProducts(GetProductsRequest)
+        ├── product-api-types.ts    → GetProductsRequest, ProductRequest, ProductResponse
+        ├── product-adapter.ts      → toProductSummary, toProduct
+        ├── product-service.ts      → translates Params into Request
+        ├── product-types.ts        → Product, ProductSummary, ProductParams, GetProductsParams
+        ├── use-product.ts          → ["products", "detail", params]
+        └── use-product-list.ts     → ["products", "list", params]
 ```
+
+The feature is called `store`, and the subject, `products`. When the store gets orders, `model/orders/` goes next to it, without touching `products/`.
 
 The code for each file is in the [layers](/en/mobile/react-native/rede/camadas-de-acesso-a-api/) and [type naming](/en/mobile/react-native/arquitetura/convencoes-de-nomes-de-tipos/) notes.
 
@@ -174,6 +183,7 @@ The code for each file is in the [layers](/en/mobile/react-native/rede/camadas-d
 
 ## What changed between versions
 
+- **2026-12-06 (revision 7)**: a feature now has only `components/` and `model/<subject>/` (L1.8), the subject folder exists from the first file (L1.6), the prefix is now the subject one, with the `-api` files loose inside it (L1.7), the layers are checked by ESLint (L2.6), and the local database adapter got `to<Model>Row` (L4.4).
 - **2026-11-30 (revision 6)**: added one exported component per file, with the order of constants and helper functions (L5.2).
 - **2026-11-26 (revision 5)**: L3.2 now expects the *module augmentation* exception, which requires `interface`.
 - **2026-11-22 (revision 4)**: added the early exit for exception cases (L4.6).

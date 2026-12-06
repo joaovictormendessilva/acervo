@@ -81,7 +81,7 @@ npx expo install @tanstack/react-query-persist-client @tanstack/query-async-stor
 
 ### 2. Configure the client and the persister
 
-```ts title="src/shared/api/query-client.ts"
+```ts title="src/shared/react-query/query-client.ts"
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient } from "@tanstack/react-query";
@@ -110,7 +110,7 @@ export const queryPersister = createAsyncStoragePersister({ storage: AsyncStorag
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { Stack } from "expo-router";
 
-import { ONE_DAY, queryClient, queryPersister } from "@/shared/api/query-client";
+import { ONE_DAY, queryClient, queryPersister } from "@/shared/react-query/query-client";
 
 export default function RootLayout() {
   return (

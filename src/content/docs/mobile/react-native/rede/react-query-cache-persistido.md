@@ -81,7 +81,7 @@ O `npx expo install` escolhe a versão do AsyncStorage compatível com o SDK. O 
 
 ### 2. Configurar o client e o persister
 
-```ts title="src/shared/api/query-client.ts"
+```ts title="src/shared/react-query/query-client.ts"
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient } from "@tanstack/react-query";
@@ -110,7 +110,7 @@ export const queryPersister = createAsyncStoragePersister({ storage: AsyncStorag
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { Stack } from "expo-router";
 
-import { ONE_DAY, queryClient, queryPersister } from "@/shared/api/query-client";
+import { ONE_DAY, queryClient, queryPersister } from "@/shared/react-query/query-client";
 
 export default function RootLayout() {
   return (

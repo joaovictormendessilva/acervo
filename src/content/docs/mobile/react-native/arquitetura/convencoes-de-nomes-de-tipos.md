@@ -46,14 +46,14 @@ As outras formas são derivadas dele, e o sufixo responde "derivado de quê?":
 O contexto também vem do caminho do import, que diz de onde o tipo é:
 
 ```ts
-import { Product } from "@/features/products/product-types";
+import { Product } from "@/features/store/model/products/product-types";
 ```
 
 ## Passo a passo
 
 ### 1. O modelo do domínio, completo e resumido
 
-```ts title="src/features/products/product-types.ts"
+```ts title="src/features/store/model/products/product-types.ts"
 export type ProductCategory = "clothing" | "electronics" | "books";
 
 export type ProductSummary = {
@@ -75,7 +75,7 @@ O modelo usa camelCase e os tipos do app. As datas ficam como string ISO, para o
 
 ### 2. Os tipos da API, fiéis ao que ela usa
 
-```ts title="src/features/products/api/product-api-types.ts"
+```ts title="src/features/store/model/products/product-api-types.ts"
 export type GetProductsRequest = {
   page: number;
   per_page: number;
@@ -104,8 +104,8 @@ O `Request` existe para separar os params da API dos params do app. A API recebe
 
 ### 3. A conversão entre os dois
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductDetailResponse, ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductDetailResponse, ProductResponse } from "./product-api-types";
 import { Product, ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -133,8 +133,8 @@ export const productAdapter = {
 
 `Params` e `Result` numa função do app, e `Props` num componente:
 
-```ts title="src/features/products/product-service.ts"
-import { productApi } from "./api/product-api";
+```ts title="src/features/store/model/products/product-service.ts"
+import { productApi } from "./product-api";
 import { productAdapter } from "./product-adapter";
 import { ProductCategory, ProductSummary } from "./product-types";
 
@@ -162,10 +162,10 @@ export const productService = {
 };
 ```
 
-```tsx title="src/features/products/components/product-card.tsx"
+```tsx title="src/features/store/components/product-card.tsx"
 import { Text, View } from "react-native";
 
-import { ProductSummary } from "../product-types";
+import { ProductSummary } from "../model/products/product-types";
 
 type ProductCardProps = {
   product: ProductSummary;
@@ -199,7 +199,7 @@ O resumo não é "o que a lista mostra". Ele é **a parte do produto que as duas
 
 Se a listagem parar de mandar `created_at`, mas o detalhe continuar mandando, o campo sai do resumo e entra no completo, nos tipos da API, no modelo e no adapter. Os exemplos mostram só os campos que importam para a mudança:
 
-```ts title="src/features/products/api/product-api-types.ts"
+```ts title="src/features/store/model/products/product-api-types.ts"
 export type ProductResponse = {
   id: string;
   name: string;
@@ -212,8 +212,8 @@ export type ProductDetailResponse = ProductResponse & {
 };
 ```
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductDetailResponse, ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductDetailResponse, ProductResponse } from "./product-api-types";
 import { Product, ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -249,7 +249,7 @@ Dois tipos com os mesmos campos nem sempre são duplicação. O que decide é a 
 
 **Na mesma camada, representando o mesmo conceito, viram um tipo só.** Imagine que o app busca um produto e as avaliações dele:
 
-```ts title="src/features/products/product-types.ts" del={1-7} ins={9-11}
+```ts title="src/features/store/model/products/product-types.ts" del={1-7} ins={9-11}
 export type GetProductParams = {
   id: string;
 };
@@ -265,8 +265,8 @@ export type ProductParams = {
 
 Os dois tipos dizem a mesma coisa: **qual produto**. Não existe situação em que um mude e o outro não. Se o produto passar a ser identificado por `slug`, os dois mudam juntos, sempre. Então é um tipo só, com o **nome do conceito** (`ProductParams`), e não um por função. Na API acontece o mesmo: se os dois endpoints usam o mesmo caminho `/products/{id}`, eles recebem um `ProductRequest` só.
 
-```ts title="src/features/products/product-service.ts"
-import { productApi } from "./api/product-api";
+```ts title="src/features/store/model/products/product-service.ts"
+import { productApi } from "./product-api";
 import { productAdapter } from "./product-adapter";
 import { ProductParams } from "./product-types";
 
@@ -294,7 +294,7 @@ O `ProductParams` é passado para a api, que espera um `ProductRequest`. O TypeS
 
 Às vezes a API manda a mesma entidade em mais de um formato. Por exemplo, uma avaliação removida que volta só com o `id`. O tipo da resposta declara os dois formatos, e o modelo vira uma união com um campo que diz qual é o caso. Assim o TypeScript não deixa a tela ler um campo que pode não existir sem antes checar o caso.
 
-```ts title="src/features/products/api/product-api-types.ts"
+```ts title="src/features/store/model/products/product-api-types.ts"
 export type PublishedReviewResponse = {
   id: string;
   body: string;
@@ -307,7 +307,7 @@ export type RemovedReviewResponse = Pick<PublishedReviewResponse, "id">;
 export type ReviewResponse = PublishedReviewResponse | RemovedReviewResponse;
 ```
 
-```ts title="src/features/products/product-types.ts"
+```ts title="src/features/store/model/products/product-types.ts"
 export type PublishedReview = {
   id: string;
   isRemoved: false;
@@ -324,8 +324,8 @@ export type RemovedReview = {
 export type Review = PublishedReview | RemovedReview;
 ```
 
-```ts title="src/features/products/product-adapter.ts"
-import { PublishedReviewResponse, ReviewResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { PublishedReviewResponse, ReviewResponse } from "./product-api-types";
 import { Review } from "./product-types";
 
 const isPublishedReview = (review: ReviewResponse): review is PublishedReviewResponse => "body" in review;

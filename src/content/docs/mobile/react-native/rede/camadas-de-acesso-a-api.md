@@ -2,8 +2,8 @@
 title: Camadas de acesso à API
 description: Como organizar chamadas HTTP em client, api, adapter, service e hook com React Query, do axios até a tela.
 tecnologia: axios · @tanstack/react-query
-versao_testada: Expo SDK 58 · axios 1.21 · @tanstack/react-query 5.107
-atualizado_em: 2026-11-15
+versao_testada: Expo SDK 58 · axios 1.21 · @tanstack/react-query 5.107 · ESLint 9.39
+atualizado_em: 2026-12-06
 fontes:
   - https://axios-http.com/docs/instance
   - https://axios-http.com/docs/req_config
@@ -13,6 +13,7 @@ fontes:
   - https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation
   - https://tanstack.com/query/v5/docs/framework/react/guides/render-optimizations
   - https://tanstack.com/query/v5/docs/framework/react/react-native
+  - https://eslint.org/docs/latest/rules/no-restricted-imports
 sidebar:
   order: 1
 ---
@@ -32,10 +33,12 @@ tela
 | Camada | O que sabe | Muda quando… | Onde fica |
 | --- | --- | --- | --- |
 | **client** | baseURL, timeout, interceptors | troca o servidor, entra autenticação | `shared/api/` |
-| **api** | endpoint, parâmetros e formato cru da resposta | a API muda | `features/<assunto>/api/` |
-| **adapter** | como converter a resposta no modelo do app | a API ou o modelo muda | `features/<assunto>/` |
-| **service** | o que o app pede ("me dá os produtos da página 2") | a regra do app muda | `features/<assunto>/` |
-| **hook** | a query do React Query (chave, paginação) | o comportamento da tela muda | `features/<assunto>/hooks/` |
+| **api** | endpoint, parâmetros e formato cru da resposta | a API muda | `features/<feature>/model/<assunto>/` |
+| **adapter** | como converter a resposta no modelo do app | a API ou o modelo muda | `features/<feature>/model/<assunto>/` |
+| **service** | o que o app pede ("me dá os produtos da página 2") | a regra do app muda | `features/<feature>/model/<assunto>/` |
+| **hook** | a query do React Query (chave, paginação) | o comportamento da tela muda | `features/<feature>/model/<assunto>/` |
+
+As quatro camadas de um assunto ficam na mesma pasta, e o sufixo do arquivo diz a camada (`product-api.ts`, `product-adapter.ts`, `product-service.ts`, `use-product-list.ts`). A organização completa está em [Estrutura de pastas](/mobile/react-native/arquitetura/estrutura-de-pastas/).
 
 O fluxo só anda numa direção. A tela não conhece o axios nem o formato da API, a api não importa o adapter, e o `shared/` nunca importa de `features/`.
 
@@ -75,7 +78,7 @@ Ele fica em `shared/` porque não sabe nada do assunto do app. Qualquer feature 
 
 Os tipos desta camada falam **a língua da API**: os parâmetros que ela aceita e a resposta que ela devolve, com os nomes e os tipos originais. A resposta é **fiel ao que chega**, com todos os campos, mesmo os que o app não usa. Assim ela funciona como documentação da API dentro do código.
 
-```ts title="src/features/products/api/product-api-types.ts"
+```ts title="src/features/store/model/products/product-api-types.ts"
 export type GetProductsRequest = {
   page: number;
   per_page: number;
@@ -104,7 +107,7 @@ export type ProductDetailResponse = ProductResponse & {
 
 A listagem e o detalhe de um item costumam devolver formatos diferentes: o detalhe traz campos a mais, como a descrição. Por isso cada resposta tem o seu tipo, e o do detalhe estende o da lista.
 
-```ts title="src/features/products/api/product-api.ts"
+```ts title="src/features/store/model/products/product-api.ts"
 import { apiClient } from "@/shared/api/api-client";
 
 import { GetProductRequest, GetProductsRequest, ProductDetailResponse, ProductResponse } from "./product-api-types";
@@ -144,7 +147,7 @@ export const productApi = {
 
 ### 4. Modelo e adapter: o formato do app
 
-```ts title="src/features/products/product-types.ts"
+```ts title="src/features/store/model/products/product-types.ts"
 export type ProductCategory = "clothing" | "electronics" | "books";
 
 export type ProductSummary = {
@@ -172,8 +175,8 @@ export type GetProductParams = {
 - **`ProductSummary`** é o resumo que aparece em listas, e **`Product`** é o produto completo. O nome puro fica com a versão completa, porque é ela que representa "o produto de fato".
 - Os **params do domínio** (`GetProductsParams`) são os que o hook e o service recebem. Eles falam a língua do app, sem `per_page`.
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductDetailResponse, ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductDetailResponse, ProductResponse } from "./product-api-types";
 import { Product, ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -203,8 +206,8 @@ O `createdAt` continua como string ISO. Se o cache do React Query for salvo em d
 
 ### 5. Service: traduz o pedido e a resposta
 
-```ts title="src/features/products/product-service.ts"
-import { productApi } from "./api/product-api";
+```ts title="src/features/store/model/products/product-service.ts"
+import { productApi } from "./product-api";
 import { productAdapter } from "./product-adapter";
 import { GetProductParams, GetProductsParams } from "./product-types";
 
@@ -239,7 +242,7 @@ Com params em objeto, um parâmetro novo muda **os dois tipos e uma linha de tra
 
 ### 6. Provider do React Query
 
-```ts title="src/shared/api/query-client.ts"
+```ts title="src/shared/react-query/query-client.ts"
 import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient();
@@ -249,7 +252,7 @@ export const queryClient = new QueryClient();
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 
-import { queryClient } from "@/shared/api/query-client";
+import { queryClient } from "@/shared/react-query/query-client";
 
 export default function RootLayout() {
   return (
@@ -262,13 +265,15 @@ export default function RootLayout() {
 
 O `queryClient` é criado **fora do componente**, para existir um só durante toda a vida do app. Criado dentro do `RootLayout`, ele seria recriado a cada renderização e o cache se perderia.
 
+Ele fica em `shared/react-query/`, e não em `shared/api/`, porque não sabe de onde o dado vem. É o mesmo arquivo num app que busca de um servidor e num app que lê de um banco local.
+
 ### 7. Hooks: devolvem a query direto
 
-```ts title="src/features/products/hooks/use-product-list.ts"
+```ts title="src/features/store/model/products/use-product-list.ts"
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-import { productService } from "../product-service";
-import { GetProductsParams } from "../product-types";
+import { productService } from "./product-service";
+import { GetProductsParams } from "./product-types";
 
 export const useProductList = (params: Omit<GetProductsParams, "page">) =>
   useInfiniteQuery({
@@ -280,11 +285,11 @@ export const useProductList = (params: Omit<GetProductsParams, "page">) =>
   });
 ```
 
-```ts title="src/features/products/hooks/use-product.ts"
+```ts title="src/features/store/model/products/use-product.ts"
 import { useQuery } from "@tanstack/react-query";
 
-import { productService } from "../product-service";
-import { GetProductParams } from "../product-types";
+import { productService } from "./product-service";
+import { GetProductParams } from "./product-types";
 
 export const useProduct = (params: GetProductParams) =>
   useQuery({
@@ -307,7 +312,7 @@ A tela usa o hook e protege o `onEndReached`:
 ```tsx title="src/app/products.tsx"
 import { FlatList, Text, View } from "react-native";
 
-import { useProductList } from "@/features/products/hooks/use-product-list";
+import { useProductList } from "@/features/store/model/products/use-product-list";
 
 export default function Products() {
   const { data, isLoading, isRefetching, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useProductList({
@@ -345,7 +350,7 @@ A `FlatList` aceita `data` como `undefined`, então não precisa de `?? []` ante
 
 Muitas APIs mandam a paginação no corpo, e não no header. Só a camada api muda:
 
-```ts title="src/features/products/api/product-api.ts"
+```ts title="src/features/store/model/products/product-api.ts"
 import { apiClient } from "@/shared/api/api-client";
 
 import { GetProductsRequest, ProductResponse } from "./product-api-types";
@@ -371,6 +376,58 @@ export const productApi = {
 
 O service, o hook e a tela continuam iguais, e é para isso que serve a camada api.
 
+### Garantir as camadas com ESLint
+
+As camadas de um assunto ficam na mesma pasta, então nada impede uma tela de importar o service direto, a não ser uma revisão atenta. A regra `no-restricted-imports` do ESLint faz essa revisão sempre:
+
+```js title="eslint.config.js"
+const { defineConfig } = require("eslint/config");
+const expoConfig = require("eslint-config-expo/flat");
+
+const onlyServiceImports = {
+  group: ["**/*-api", "**/*-adapter"],
+  allowTypeImports: true,
+  message: "Only a service calls the api and the adapter. Call the service.",
+};
+
+const onlyHookImports = {
+  group: ["**/*-service"],
+  allowTypeImports: true,
+  message: "A screen or component reads data through a hook.",
+};
+
+module.exports = defineConfig([
+  expoConfig,
+  {
+    files: ["src/**/use-*.ts", "src/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [onlyServiceImports] }],
+    },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [onlyServiceImports, onlyHookImports] }],
+    },
+  },
+]);
+```
+
+| Arquivo | Não pode importar |
+| --- | --- |
+| tela ou componente (`.tsx`) | `-service`, `-api`, `-adapter` |
+| hook (`use-*.ts`) | `-api`, `-adapter` |
+| service (`-service.ts`) | nada: ele é quem chama os outros |
+
+- **`allowTypeImports: true`** deixa passar o `import type`. A tela pode usar o tipo `ProductSummary`, só não pode chamar a camada.
+- **O padrão `**/*-api` não pega o `-api-types`**, porque o nome precisa terminar em `-api`. Os tipos da API continuam livres.
+- **A regra olha o caminho do import**, então funciona com `@/`, `./` e `../`.
+- **Uma exceção é uma decisão consciente:** `// eslint-disable-next-line no-restricted-imports -- <motivo>` na linha, e o motivo no commit. Se a mesma exceção aparecer de novo, a regra é que precisa mudar.
+
+:::caution
+Quando dois blocos que valem para o mesmo arquivo configuram a mesma regra, o último **substitui** o anterior inteiro, e não soma. Se o projeto já usa `no-restricted-imports` para outra coisa (proibir um componente de uma lib, por exemplo), guarde essa restrição numa constante e repita em cada bloco das camadas.
+:::
+
 ## Armadilhas comuns
 
 - **Converter na camada api**: a api passa a importar o domínio, a dependência inverte e cada função converte num lugar diferente. A api devolve o formato cru, e o service converte.
@@ -392,3 +449,5 @@ O service, o hook e a tela continuam iguais, e é para isso que serve a camada a
   - `initialPageParam` passou a ser **obrigatório** no `useInfiniteQuery`. Antes, o `pageParam` começava como `undefined`.
   - O estado `loading` foi renomeado para `pending` (`isPending`). O `isLoading` agora significa `isPending && isFetching`: não tem dado ainda e está buscando, que é exatamente o "primeiro carregamento".
   - Entrou a opção `maxPages`, que limita quantas páginas ficam guardadas no cache de um infinite query.
+- **ESLint 9.37**: a regra base `no-restricted-imports` passou a aceitar `allowTypeImports`. A `@typescript-eslint/no-restricted-imports`, que existia para isso, foi descontinuada.
+- **2026-12-06**: as camadas de um assunto passaram a ficar juntas em `model/<assunto>/`, o `queryClient` foi para `shared/react-query/`, e entrou a seção "Garantir as camadas com ESLint".

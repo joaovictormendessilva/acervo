@@ -3,7 +3,7 @@ title: Folder structure
 description: Folder organization pattern for Expo apps with Expo Router.
 tecnologia: expo-router
 versao_testada: Expo SDK 58 · expo-router 58
-atualizado_em: 2026-11-22
+atualizado_em: 2026-12-06
 fontes:
   - https://docs.expo.dev/router/basics/core-concepts/
 sidebar:
@@ -52,37 +52,65 @@ src/
 
 ## `shared/` or `features/`?
 
-Both folders exist together, and one doesn't replace the other. Once the app has code about its subject (products in a store, posts in a news reader), that code goes into `src/features/<subject>/`, for example `features/products/` with components, hooks, services and types.
+Both folders exist together, and one doesn't replace the other. Once the app has code about its subject (products in a store, posts in a news reader), that code goes into `src/features/<feature>/`, for example `features/store/`, with the screens in `components/` and the data and rules in `model/`.
 
 To decide, ask: **"Does this file know what a domain entity is?"**
 
 - **No** → `shared/`. E.g. `Header`, `Button`, the theme, a date formatting function.
-- **Yes, because it's about the app's subject** → `features/<subject>/`. E.g. `ProductCard`, fetching products from the API, the `Product` type.
+- **Yes, because it's about the app's subject** → `features/<feature>/`. E.g. `ProductCard`, fetching products from the API, the `Product` type.
 
 A `shared/` file **may** depend on app infrastructure: a `Header` that uses the theme colors is still shared. What it can't do is know what a product is.
 
 Dependencies only flow down: `app → features → shared`. `shared/` never imports anything from `features/`, and a feature doesn't import from another. The full rules are in [Architecture laws](/en/mobile/react-native/arquitetura/leis-de-arquitetura/).
 
+## Inside a feature
+
+A feature has only two folders:
+
+```
+src/features/store/
+├── components/                  → what draws the screen
+│   ├── product-list/
+│   │   ├── product-list.tsx
+│   │   └── product-filters.tsx
+│   └── product-card.tsx
+└── model/                       → the data and the rules
+    ├── products/
+    │   ├── product-types.ts
+    │   ├── product-api.ts
+    │   ├── product-api-types.ts
+    │   ├── product-adapter.ts
+    │   ├── product-service.ts
+    │   └── use-product-list.ts
+    └── orders/
+        └── order-types.ts
+```
+
+- **`components/`** has one folder per screen. A component used by more than one screen stays loose (`product-card.tsx`).
+- **`model/`** has one folder per subject. Everything about products is in `products/`: types, API call, conversion, service and hooks. Whoever looks for "everything about products" opens one folder.
+- **The layer is in the file suffix**, not in a folder: `-api`, `-adapter`, `-service`, `use-`. Folders like `hooks/` and `services/` at the feature root would mix the subjects again.
+- **The subject folder exists from the first file**, like `orders/` above. That way no file moves when its subject grows.
+
 ## When to create a subfolder
 
-Create a subfolder **only when it will group more than one file**. A single file stays loose, and its name already says what it is:
+Outside `model/`, create a subfolder **only when it will group more than one file**. A single file stays loose, and its name already says what it is:
+
+- `product-list/` is a folder because the screen has two files.
+- `product-card.tsx` stays loose because it's a single file. A folder with one file adds one more level to navigate with no gain.
+- When a one-file screen gets its second file, that's when it's worth creating the folder and moving both into it.
+
+## Data folders in `shared/`
+
+Whatever fetches and keeps data without knowing the domain also lives in `shared/`, each in its own folder:
 
 ```
-src/features/products/
-├── api/
-│   ├── product-api.ts
-│   └── product-api-types.ts
-├── components/
-│   ├── product-card.tsx
-│   └── product-list.tsx
-├── product-adapter.ts
-├── product-service.ts
-└── product-types.ts
+src/shared/
+├── api/              → api-client.ts: the HTTP client (only in apps with a server)
+├── db/               → the local database client and the migrations (only in apps with a database)
+└── react-query/      → query-client.ts: the query cache (every app)
 ```
 
-- `api/` and `components/` are folders because each one has more than one file.
-- `product-service.ts` stays loose because it's the only service. A `services/` folder with a single file adds one more level to navigate with no gain: the `product-` prefix and the `-service` suffix already say what the file is.
-- When the second file of the same kind shows up (two services, several hooks), that's when it's worth creating the folder and moving both into it.
+`api/` and `db/` are ways to fetch the data, and each app has the one it needs. `react-query/` exists in both cases, because the `QueryClient` doesn't know where the data comes from.
 
 ## Step by step
 
@@ -136,8 +164,8 @@ export default function RootLayout() {
 - **Components with named exports**: `export function TabButton()`. `export default` is only for screens in `src/app/`, because Expo Router requires it.
 - **`function` for components, `const` for everything else**: components and screens are declared with `function`, and everything else (hooks, services, adapters, helpers and handlers inside components) uses `const` with an arrow function. That way you can tell at a glance whether something renders. Since `const` isn't hoisted, it has to be declared before the code that uses it when the file loads. That's why the object grouping the functions goes at the end of the file.
 
-```ts title="src/features/products/product-adapter.ts"
-import { ProductResponse } from "./api/product-api-types";
+```ts title="src/features/store/model/products/product-adapter.ts"
+import { ProductResponse } from "./product-api-types";
 import { ProductSummary } from "./product-types";
 
 const toProductSummary = (response: ProductResponse): ProductSummary => ({
@@ -163,3 +191,4 @@ export const productAdapter = {
 ## What changed between versions
 
 - **Expo Router with `src/`**: the routes directory can be `app/` at the root or `src/app/`. Recent templates already use `src/app/`.
+- **2026-12-06**: a feature now has only `components/` and `model/<subject>/`, with the layer in the file suffix. Added the data folders in `shared/` (`api/`, `db/`, `react-query/`).
