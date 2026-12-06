@@ -35,7 +35,7 @@ A branch principal é a que o `git symbolic-ref refs/remotes/origin/HEAD` aponta
 
 **Se o usuário não disse nada, não escolha por ele.** Rode os comandos acima, conte quantos arquivos cada escopo tem e pergunte qual ele quer, mostrando a contagem ao lado de cada opção. Deixe de fora as opções vazias (sem mudanças, ou a branch já é a principal). O projeto inteiro é o escopo que mais gasta tokens, e só deve ser revisado quando ele escolher.
 
-Para julgar duplicação e camadas, leia também os arquivos **relacionados** ao que mudou, e não só o diff: os `*-types.ts` e `api/*-api-types.ts` da feature, o adapter, o service e quem importa o arquivo alterado. Uma duplicação na mesma camada (L3.7) só aparece olhando o arquivo de tipos inteiro.
+Para julgar duplicação e camadas, leia também os arquivos **relacionados** ao que mudou, e não só o diff: os `*-types.ts` e `*-api-types.ts` do assunto (a pasta `model/<assunto>/` do arquivo), o adapter, o service e quem importa o arquivo alterado. Uma duplicação na mesma camada (L3.7) só aparece olhando o arquivo de tipos inteiro.
 
 ## 3. Rodar as ferramentas
 
