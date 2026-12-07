@@ -3,7 +3,7 @@ title: Leis de arquitetura
 description: As regras de organização, camadas, tipos, funções e duplicação que todo app React Native segue, com o porquê de cada uma.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-12-06
+atualizado_em: 2026-12-07
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -119,7 +119,10 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
 
 - **L4.1 Params sempre num objeto com tipo nomeado.** Um parâmetro novo muda só os tipos, e não a assinatura em todas as camadas.
 - **L4.2 Componentes são declarados com `function` e exportados com nome.** Todo o resto (api, adapter, service, hooks, helpers) usa `const` com arrow function. O `export default` só existe nas rotas, porque o Expo Router exige.
-- **L4.3 As funções de uma camada são agrupadas num objeto exportado no fim do arquivo** (`productApi`, `productAdapter`, `productService`). Quem usa lê `productService.getProducts`, e o nome já diz a camada.
+- **L4.3 As funções de uma camada são agrupadas num objeto exportado no fim do arquivo** (`productApi`, `productAdapter`, `productService`). Quem usa lê `productService.getProducts`, e o nome já diz a camada. Uma função usada só dentro do arquivo fica fora do objeto e antes de quem a usa. Ela sai do arquivo quando aparece o segundo uso em outro arquivo (L6.2), e vai para o lugar do que ela faz:
+  - se não sabe nada do domínio (ler o fuso do aparelho, por exemplo), vai para `shared/utils/`;
+  - se converte entre formatos, vai para o adapter;
+  - se lê ou grava dados, vai para o service do assunto de que ela fala, e quem precisa chama esse service.
 - **L4.4 Adapter tem uma função `to<Modelo>` por modelo.** O completo reaproveita o resumo com spread, para um campo comum ser mapeado num lugar só. Estruturas aninhadas (respostas com filhos) chamam a própria função de forma recursiva. Com banco local, o app também grava, então o adapter converte nos dois sentidos: `to<Modelo>` (linha do banco → modelo, em toda leitura) e `to<Modelo>Row` (modelo → linha, em toda gravação). O nome é o tipo que a função devolve, e o adapter continua sendo o único lugar que conhece os dois formatos.
 - **L4.5 Cada lógica tem o seu lugar:**
   - formatar para exibir (data relativa, moeda) fica na tela ou no componente;
@@ -183,6 +186,7 @@ O código de cada arquivo está nas notas de [camadas](/mobile/react-native/rede
 
 ## O que mudou entre versões
 
+- **2026-12-07 (revisão 8)**: a L4.3 passou a dizer onde fica uma função usada só dentro do arquivo e para onde ela vai no segundo uso.
 - **2026-12-06 (revisão 7)**: a feature passou a ter só `components/` e `model/<assunto>/` (L1.8), a pasta de assunto existe desde o primeiro arquivo (L1.6), o prefixo passou a ser o do assunto, com os arquivos `-api` soltos dentro dele (L1.7), as camadas passaram a ser checadas pelo ESLint (L2.6), e o adapter de banco local ganhou o `to<Modelo>Row` (L4.4).
 - **2026-11-30 (revisão 6)**: entrou um componente exportado por arquivo, com a ordem das constantes e funções auxiliares (L5.2).
 - **2026-11-26 (revisão 5)**: a L3.2 passou a prever a exceção da *module augmentation*, que exige `interface`.

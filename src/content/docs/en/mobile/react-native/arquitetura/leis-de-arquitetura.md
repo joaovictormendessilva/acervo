@@ -3,7 +3,7 @@ title: Architecture laws
 description: The organization, layer, type, function and duplication rules every React Native app follows, with the reason for each one.
 tecnologia: react-native
 versao_testada: Expo SDK 58 · TypeScript 6.0 · TanStack Query 5
-atualizado_em: 2026-12-06
+atualizado_em: 2026-12-07
 fontes:
   - https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-annotations-on-variables
@@ -119,7 +119,10 @@ The flow is `screen → hook → service → api → client`, always in that dir
 
 - **L4.1 Params always in an object with a named type.** A new parameter only changes the types, not the signature in every layer.
 - **L4.2 Components are declared with `function` and exported by name.** Everything else (api, adapter, service, hooks, helpers) uses `const` with an arrow function. `export default` only exists in routes, because Expo Router requires it.
-- **L4.3 A layer's functions are grouped in an object exported at the end of the file** (`productApi`, `productAdapter`, `productService`). Callers read `productService.getProducts`, and the name already tells the layer.
+- **L4.3 A layer's functions are grouped in an object exported at the end of the file** (`productApi`, `productAdapter`, `productService`). Callers read `productService.getProducts`, and the name already tells the layer. A function used only inside the file stays out of the object and before the code that uses it. It leaves the file when a second use appears in another file (L6.2), and goes where its job belongs:
+  - if it knows nothing about the domain (reading the device time zone, for example), it goes to `shared/utils/`;
+  - if it converts between formats, it goes to the adapter;
+  - if it reads or writes data, it goes to the service of the subject it is about, and whoever needs it calls that service.
 - **L4.4 The adapter has one `to<Model>` function per model.** The complete one reuses the summary with spread, so a shared field is mapped in one place. Nested structures (responses with children) call the function itself recursively. With a local database, the app also writes, so the adapter converts both ways: `to<Model>` (database row → model, on every read) and `to<Model>Row` (model → row, on every write). The name is the type the function returns, and the adapter is still the only place that knows both shapes.
 - **L4.5 Each piece of logic has its place:**
   - formatting for display (relative date, currency) stays in the screen or component;
@@ -183,6 +186,7 @@ The code for each file is in the [layers](/en/mobile/react-native/rede/camadas-d
 
 ## What changed between versions
 
+- **2026-12-07 (revision 8)**: L4.3 now says where a function used only inside the file goes, and where it moves on the second use.
 - **2026-12-06 (revision 7)**: a feature now has only `components/` and `model/<subject>/` (L1.8), the subject folder exists from the first file (L1.6), the prefix is now the subject one, with the `-api` files loose inside it (L1.7), the layers are checked by ESLint (L2.6), and the local database adapter got `to<Model>Row` (L4.4).
 - **2026-11-30 (revision 6)**: added one exported component per file, with the order of constants and helper functions (L5.2).
 - **2026-11-26 (revision 5)**: L3.2 now expects the *module augmentation* exception, which requires `interface`.
