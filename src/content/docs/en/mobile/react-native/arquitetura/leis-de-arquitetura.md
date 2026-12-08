@@ -87,6 +87,7 @@ The flow is `screen → hook → service → api → client`, always in that dir
   | App function input | `Params` |
   | Function output | `Result` |
   | Component props | `Props` |
+  | Functions a component exposes through `ref` (`useImperativeHandle`) | `Handle` |
 
 - **L3.2 Always `type`, no `I` or `T` prefix.** One rule, which also covers unions.
   - **Expected exception: extending a library's types.** When a library asks you to complete one of its `interface`s through *module augmentation* (`declare module "i18next" { interface CustomTypeOptions { ... } }`), only `interface` works, because only it adds fields to an existing declaration. The declaration lives alone in a `.d.ts` file, and the reason goes in the commit message.
@@ -186,6 +187,7 @@ The code for each file is in the [layers](/en/mobile/react-native/rede/camadas-d
 
 ## What changed between versions
 
+- **2026-12-07 (revision 9)**: L3.1 got the `Handle` suffix, for the functions a component exposes through `ref`.
 - **2026-12-07 (revision 8)**: L4.3 now says where a function used only inside the file goes, and where it moves on the second use.
 - **2026-12-06 (revision 7)**: a feature now has only `components/` and `model/<subject>/` (L1.8), the subject folder exists from the first file (L1.6), the prefix is now the subject one, with the `-api` files loose inside it (L1.7), the layers are checked by ESLint (L2.6), and the local database adapter got `to<Model>Row` (L4.4).
 - **2026-11-30 (revision 6)**: added one exported component per file, with the order of constants and helper functions (L5.2).

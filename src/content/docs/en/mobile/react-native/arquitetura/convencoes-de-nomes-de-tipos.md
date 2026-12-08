@@ -3,7 +3,7 @@ title: Type naming conventions
 description: How to name TypeScript types (domain model, summary, API response and parameters, props) and why to use type everywhere.
 tecnologia: typescript
 versao_testada: TypeScript 6.0
-atualizado_em: 2026-11-26
+atualizado_em: 2026-12-07
 fontes:
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#differences-between-type-aliases-and-interfaces
   - https://www.typescriptlang.org/docs/handbook/declaration-merging.html#module-augmentation
@@ -24,6 +24,7 @@ The pattern I use to name types. The main rule: **the domain model keeps the pla
 | App function input | `Params` suffix | `GetProductsParams` |
 | Function output | `Result` suffix | `GetProductsResult` |
 | Component props | `Props` suffix | `ProductCardProps` |
+| Functions a component exposes through `ref` | `Handle` suffix | `ProductSheetHandle` |
 | Union of possible values | name of the concept | `ProductCategory` |
 
 And everything is declared with `type`, never with `interface`.
@@ -42,6 +43,7 @@ The other shapes derive from it, and the suffix answers "derived from what?":
 - `ProductSummary` is a **part** of the product, the one that fits in a list.
 - `ProductResponse` and `GetProductsRequest` are the shape **someone else** defined (the API).
 - `ProductCardProps` is what **a component** receives.
+- `ProductSheetHandle` is what **whoever controls the component** can call on it through the `ref` (`open`, `close`). The name comes from `useImperativeHandle`, the React hook that defines these functions.
 
 Context also comes from the import path, which says where the type is from:
 

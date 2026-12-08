@@ -87,6 +87,7 @@ O fluxo é `tela → hook → service → api → client`, sempre nesse sentido.
   | Entrada de função do app | `Params` |
   | Saída de função | `Result` |
   | Props de componente | `Props` |
+  | Funções que um componente expõe por `ref` (`useImperativeHandle`) | `Handle` |
 
 - **L3.2 Sempre `type`, sem prefixo `I` ou `T`.** Uma regra só, que cobre também as uniões.
   - **Exceção prevista: estender a tipagem de uma biblioteca.** Quando a biblioteca pede para completar uma `interface` dela por *module augmentation* (`declare module "i18next" { interface CustomTypeOptions { ... } }`), só `interface` funciona, porque só ela soma campos a uma declaração que já existe. A declaração fica sozinha num arquivo `.d.ts`, e o motivo vai na mensagem do commit.
@@ -186,6 +187,7 @@ O código de cada arquivo está nas notas de [camadas](/mobile/react-native/rede
 
 ## O que mudou entre versões
 
+- **2026-12-07 (revisão 9)**: a L3.1 ganhou o sufixo `Handle`, para as funções que um componente expõe por `ref`.
 - **2026-12-07 (revisão 8)**: a L4.3 passou a dizer onde fica uma função usada só dentro do arquivo e para onde ela vai no segundo uso.
 - **2026-12-06 (revisão 7)**: a feature passou a ter só `components/` e `model/<assunto>/` (L1.8), a pasta de assunto existe desde o primeiro arquivo (L1.6), o prefixo passou a ser o do assunto, com os arquivos `-api` soltos dentro dele (L1.7), as camadas passaram a ser checadas pelo ESLint (L2.6), e o adapter de banco local ganhou o `to<Modelo>Row` (L4.4).
 - **2026-11-30 (revisão 6)**: entrou um componente exportado por arquivo, com a ordem das constantes e funções auxiliares (L5.2).

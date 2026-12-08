@@ -3,7 +3,7 @@ title: Convenções de nomes de tipos
 description: Como nomear tipos no TypeScript (modelo do domínio, resumo, resposta e parâmetros da API, props) e por que usar type em tudo.
 tecnologia: typescript
 versao_testada: TypeScript 6.0
-atualizado_em: 2026-11-26
+atualizado_em: 2026-12-07
 fontes:
   - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#differences-between-type-aliases-and-interfaces
   - https://www.typescriptlang.org/docs/handbook/declaration-merging.html#module-augmentation
@@ -24,6 +24,7 @@ O padrão que uso para nomear tipos. A regra principal: **o modelo do domínio f
 | Entrada de função do app | sufixo `Params` | `GetProductsParams` |
 | Saída de função | sufixo `Result` | `GetProductsResult` |
 | Props de componente | sufixo `Props` | `ProductCardProps` |
+| Funções que um componente expõe por `ref` | sufixo `Handle` | `ProductSheetHandle` |
 | União de valores possíveis | nome do conceito | `ProductCategory` |
 
 E tudo é declarado com `type`, nunca com `interface`.
@@ -42,6 +43,7 @@ As outras formas são derivadas dele, e o sufixo responde "derivado de quê?":
 - `ProductSummary` é uma **parte** do produto, a que cabe numa lista.
 - `ProductResponse` e `GetProductsRequest` são o formato que **outra pessoa** definiu (a API).
 - `ProductCardProps` é o que **um componente** recebe.
+- `ProductSheetHandle` é o que **quem controla o componente** pode chamar nele pelo `ref` (`open`, `close`). O nome vem do `useImperativeHandle`, o hook do React que define essas funções.
 
 O contexto também vem do caminho do import, que diz de onde o tipo é:
 
